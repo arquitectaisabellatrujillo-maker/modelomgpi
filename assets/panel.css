@@ -76,3 +76,11 @@
 .ref-note{display:none;margin:0;font-weight:600;color:var(--blue)}
 .ccard.is-top .ref-note{display:block}
 .ccard.is-top .wq .ql,.ccard.is-top .mx-ctrl{display:none}
+
+.ctx{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin:16px 0}
+.ctx h2{font-size:1.15rem;margin:0 0 6px}.ctx h2+p{margin-top:0}.ctx p+h2{margin-top:14px}
+.ask{margin:0 0 10px;padding-left:22px}.ask li{margin:6px 0}
+.mira{margin:4px 0 2px}.mira em{font-style:normal;font-weight:600}
+.qn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--blue);color:#fff;font-size:.8rem;margin-right:6px;vertical-align:1px}
+.ccard .mx-ctrl output{min-width:250px;font-size:.9rem}
+.ccard.is-top .wq .ql{display:none}

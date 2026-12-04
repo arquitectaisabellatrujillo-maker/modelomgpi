@@ -7,18 +7,25 @@ const keep = () => { try { localStorage.setItem(DRAFT, JSON.stringify(st)); } ca
 
 /* Los cinco criterios: pertinencia (IVC) + importancia (Max100) en una tarjeta por criterio */
 st.top = st.top || null; st.mx = st.mx || {};
-const PERT = [[4,"Sí, está bien planteado"],[3,"Con ajustes menores"],[2,"Con cambios importantes"],[1,"No debería estar"]];
+const PERT = [[4,"Sí, tal como está"],[3,"Sí, con ajustes menores"],[2,"Solo con cambios importantes"],[1,"No, sobra"]];
+const MIRA = { financiera:"¿El proyecto es rentable o, si es público, cabe en el presupuesto aprobado?",
+  costos:"¿Cuánto cuesta esta alternativa frente a lo que se planeó gastar?",
+  riesgo:"¿Qué tan definido está el anteproyecto y cuántas sorpresas puede traer en obra?",
+  normativo:"¿Cumple la NSR-10, el POT y las licencias, o habrá que rediseñar?",
+  constructiva:"¿Se puede construir con los materiales y la mano de obra disponibles en la región?" };
+const nomTop = () => (C.find(c=>c.id===st.top)||{}).nombre || "";
 const chips = document.getElementById("mx-chips"), cards = document.getElementById("cards");
-chips.innerHTML = C.map(c => `<button type="button" data-top="${c.id}" aria-pressed="${st.top===c.id}">${c.nombre}</button>`).join("");
+chips.innerHTML = C.map(c => `<button type="button" data-top="${c.id}" aria-pressed="${st.top===c.id}" title="${MIRA[c.id]}">${c.nombre}</button>`).join("");
 cards.innerHTML = C.map(c => `<div class="ccard" data-id="${c.id}">
-  <div class="ccard-h"><h3>${c.nombre}</h3><span class="ref-tag">Más importante · vale 100</span></div>
-  <p class="help">Incluye: ${c.componentes.map(k=>k.nombre.toLowerCase()).join("; ")}.</p>
-  <div class="q"><p class="ql">¿Está bien planteado este criterio para evaluar un anteproyecto?</p>
+  <div class="ccard-h"><h3>${c.nombre}</h3><span class="ref-tag">Su referencia</span></div>
+  <p class="mira">Responde a la pregunta: <em>${MIRA[c.id]}</em></p>
+  <p class="help">Se califica con: ${c.componentes.map(k=>k.nombre.toLowerCase()).join("; ")}.</p>
+  <div class="q"><p class="ql"><span class="qn">1</span> ¿Este criterio debe tenerse en cuenta para comparar alternativas de anteproyecto?</p>
     <div class="seg pert" role="group" aria-label="Pertinencia de ${c.nombre}">${PERT.map(([v,t])=>`<button type="button" data-ivc="${c.id}" data-v="${v}" aria-pressed="${st.ivc[c.id]===v}">${t}</button>`).join("")}</div>
-    <details class="small comps"><summary>Opcional: ¿le sobra algún componente?</summary>${c.componentes.map(k => `<label><input type="checkbox" data-mark="${k.id}"${st.marks[k.id]?" checked":""}> ${k.nombre}</label>`).join("")}</details></div>
-  <div class="q wq"><p class="ref-note small">Es su criterio de referencia: vale 100. Los otros cuatro se comparan con este.</p><p class="ql">¿Cuánto debería pesar frente al más importante?</p>
+    <details class="small comps"><summary>Opcional: marque lo que sobra en la lista de «se califica con»</summary>${c.componentes.map(k => `<label><input type="checkbox" data-mark="${k.id}"${st.marks[k.id]?" checked":""}> ${k.nombre}</label>`).join("")}</details></div>
+  <div class="q wq"><p class="ref-note small">Es su criterio de referencia: cuenta 100. Los otros cuatro se comparan con este.</p><p class="ql"><span class="qn">2</span> <span class="q2t">En la nota final, ¿cuánto debería contar comparado con su referencia?</span></p>
     <div class="mx-ctrl"><input type="range" min="0" max="100" step="5" data-mx="${c.id}" aria-label="Peso de ${c.nombre} frente al más importante" value="${st.mx[c.id] ?? 50}"><output class="num" data-out="${c.id}"></output></div>
-    <p class="small muted mx-help">0 = no pesa nada · 50 = la mitad · 100 = lo mismo que el más importante</p></div>
+    <p class="small muted mx-help">0 = no cuenta nada · 50 = la mitad · 100 = lo mismo que su referencia</p></div>
 </div>`).join("");
 function paintMx(){
   chips.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.top===st.top));
@@ -27,10 +34,12 @@ function paintMx(){
     const isTop = st.top === c.id;
     card.classList.toggle("is-top", isTop);
     r.disabled = isTop || !st.top;
+    const q2 = card.querySelector(".q2t");
+    q2.textContent = st.top ? `En la nota final, ¿cuánto debería contar comparado con ${nomTop().toLowerCase()}?` : "En la nota final, ¿cuánto debería contar comparado con su referencia?";
     if (isTop){ r.value = 100; o.textContent = "100"; }
-    else if (!st.top){ o.textContent = "Elija arriba el más importante"; }
+    else if (!st.top){ o.textContent = "Primero escoja arriba su referencia"; }
     else if (st.mx[c.id] === undefined){ o.textContent = "Mueva la barra"; }
-    else { r.value = st.mx[c.id]; o.textContent = String(st.mx[c.id]); }
+    else { r.value = st.mx[c.id]; o.textContent = st.mx[c.id] === 100 ? "100 · cuenta lo mismo" : st.mx[c.id] === 0 ? "0 · no cuenta" : `${st.mx[c.id]} · cuenta el ${st.mx[c.id]} % de lo que cuenta ${nomTop().toLowerCase()}`; }
     card.classList.toggle("untouched", !isTop && st.mx[c.id] === undefined);
   });
   updMx();
