@@ -50,12 +50,12 @@ function view(d){
       <div><div class="k">IVC promedio (S-CVI/Ave)</div><div class="v num">${fmt(d.scviAve,2)}</div></div>
       <div><div class="k">Lo consideran aplicable</div><div class="v num">${fmt(d.aplicabilidad,0)}<small> %</small></div></div>
     </div>
-    <p class="small muted">Actualizado: ${esc(d.fecha)}. Pesos del panel = promedio de los pesos de cada experto (método Max100). DE = desviación estándar entre expertos, en puntos porcentuales. Umbral de aceptación del IVC con ${d.n} expertos: ${fmt(t,2)}.</p>
+    <p class="small muted">Actualizado: ${esc(d.fecha)}. Pesos del panel = promedio de los pesos de cada experto (método Max100). DE = desviación estándar entre expertos, en puntos porcentuales; con 10 o más se hace una segunda ronda. Una diferencia de 5 puntos o más frente al documento indica que hay que ajustar el peso. Umbral de aceptación del IVC con ${d.n} expertos: ${fmt(t,2)}.</p>
     <div class="layout2">
       <div class="sheet"><h3>Ponderaciones de los criterios</h3>
         <div class="legend"><span><i style="background:#1F62A8"></i>Panel (promedio)</span><span><i style="background:#B9C4C3"></i>Ponderación del documento</span></div>${chart}
         <table class="tbl" style="margin-top:12px"><thead><tr><th>Criterio</th><th class="r">Documento</th><th class="r">Panel</th><th class="r">DE</th><th class="r">Diferencia</th></tr></thead><tbody>
-        ${C.map(c=>{const df=d.pesos[c.id]-c.peso;return `<tr><td>${c.nombre}</td><td class="r num">${c.peso} %</td><td class="r num">${fmt(d.pesos[c.id],1)} %</td><td class="r num">${fmt(d.de[c.id],1)}</td><td class="r num">${(df>0?"+":"")+fmt(df,1)}${Math.abs(df)>=5?' <span class="tag warn">Ajustar</span>':''}</td></tr>`}).join("")}</tbody></table></div>
+        ${C.map(c=>{const df=d.pesos[c.id]-c.peso;return `<tr><td>${c.nombre}</td><td class="r num">${c.peso} %</td><td class="r num">${fmt(d.pesos[c.id],1)} %</td><td class="r num">${fmt(d.de[c.id],1)}${d.de[c.id]>=10?' <span class="tag warn">Segunda ronda</span>':''}</td><td class="r num">${(df>0?"+":"")+fmt(df,1)}${Math.abs(df)>=5?' <span class="tag warn">Ajustar</span>':''}</td></tr>`}).join("")}</tbody></table></div>
       <div class="sheet"><h3>Perfil del panel</h3>
         <p>Experiencia promedio: <strong>${fmt(d.perfil.aniosProm,1)} años</strong>.</p>
         <p class="small">${Object.entries(d.perfil.profesiones).map(([k,v])=>`${esc(k)}: ${v}`).join(" · ")}</p>
