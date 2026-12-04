@@ -143,6 +143,7 @@ const seg = (name, val, n=5, cls="") => `<div class="seg ${cls}" role="group">${
 /* ---------- vistas ---------- */
 const V = {};
 
+const finModo = () => S.proyecto.finModo || (S.proyecto.sector === "Público" ? "presupuesto" : "rentabilidad");
 V["1a"] = () => {
   const r = imo();
   const rows = M.m1a.dimensiones.map(d => d.items.map(it => `
@@ -158,10 +159,11 @@ V["1a"] = () => {
       <div class="field"><label for="p-tipologia">Tipo de proyecto</label><select id="p-tipologia" data-p="tipologia">
         ${["","Vivienda unifamiliar","Vivienda multifamiliar","Institucional","Comercial","Oficinas","Salud","Educación","Mixto","Otro"].map(o=>`<option${o===p.tipologia?" selected":""} value="${o}">${o||"Seleccione"}</option>`).join("")}</select></div>
       <div class="field"><label for="p-sector">Sector</label><select id="p-sector" data-p="sector">${["Privado","Público"].map(o=>`<option${o===p.sector?" selected":""}>${o}</option>`).join("")}</select></div>
+      <div class="field"><label for="p-finModo">¿Cómo calificar la viabilidad financiera?</label><select id="p-finModo" data-p="finModo">${[["rentabilidad","Por rentabilidad (con ingresos)"],["presupuesto","Por presupuesto (sin ingresos)"]].map(([v,o])=>`<option value="${v}"${v===finModo()?" selected":""}>${o}</option>`).join("")}</select></div>
       ${f("presupuesto","Presupuesto disponible (COP)","text",'inputmode="numeric" placeholder="Ej. 4500000000"')}
       ${f("objetivo","Costo objetivo (COP, opcional)","text",'inputmode="numeric" placeholder="Si se deja vacío, se usa el presupuesto"')}
       ${f("reserva","Reserva del presupuesto para imprevistos (%)","number",'min="0" max="50" step="1"')}
-  </div>${p.sector==="Público"?'<p class="small muted" style="margin:0">En proyectos públicos, la viabilidad financiera se califica comparando el costo con el presupuesto disponible.</p>':''}</div>
+  </div><p class="small muted" style="margin:0">${finModo()==="presupuesto"?'La viabilidad financiera se calificará comparando el costo con el presupuesto aprobado. Es la opción para proyectos públicos o cuando no hay cálculos de rentabilidad.':'La viabilidad financiera se calificará según cuánto devuelve el proyecto por cada $100 invertidos. Si no tiene ese dato, elija «Por presupuesto».'}</p></div>
   <div class="layout2">
     <div class="sheet">${rows}</div>
     <div>
@@ -202,6 +204,11 @@ V["1b"] = () => {
   </div>`;
 };
 
+const isPub = () => finModo() === "presupuesto";
+const rubOf = c => (isPub() && c.rubricaPub) || c.rubrica;
+const ayOf = c => (isPub() && c.ayudaPub) || c.ayuda;
+const kr = k => (isPub() && k.rPub) || k.r, kay = k => (isPub() && k.ayudaPub) || k.ayuda, knom = k => (isPub() && k.nombrePub) || k.nombre;
+const glos = c => (!isPub() && c.glosario) ? `<details class="small glos"><summary>¿Qué significan IR, TIR y WACC?</summary><dl>${c.glosario.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl></details>` : "";
 V["2"] = () => {
   const ai = Math.min(S.alt, S.alternativas.length-1); S.alt = ai;
   const alt = S.alternativas[ai], ev = evalAlt(alt);
@@ -215,13 +222,13 @@ V["2"] = () => {
     const head2 = `<div class="dim-title"><h3>${esc(c.nombre)}${c.filtro?' <span class="tag info" style="vertical-align:middle">Filtro</span>':''}</h3>
       <span class="crit-sum">Peso <span class="w">${S.pesos[c.id]} %</span>${alt.det?` · Promedio <strong class="num">${isFinite(sc)?fmt(sc):"—"}</strong>`:""}</span></div>
       ${flags.length ? `<p class="flag">Factor crítico (1B): ${flags.map(f=>esc(f.txt)).join("; ")}</p>`:""}`;
-    if (!alt.det) return head2 + `<div class="item"><div>${alt.q[c.id] ? `<p class="chosen" style="margin:0"><strong>${alt.q[c.id]}:</strong> ${esc(c.rubrica[alt.q[c.id]-1])}</p>` : `<p class="help" style="margin:0">${esc(c.ayuda)}</p>`}
-        <details class="small" style="margin-top:4px"><summary>Ver rúbrica</summary><ol style="padding-left:18px;margin:6px 0 0">${c.rubrica.map(t=>`<li>${esc(t)}</li>`).join("")}</ol></details></div>
-      <div>${c.rubrica.length ? `<div class="seg sc" role="group" aria-label="${esc(c.nombre)}">${[1,2,3,4,5].map(v=>`<button type="button" data-q="${c.id}" data-v="${v}" aria-pressed="${alt.q[c.id]===v}" title="${esc(c.rubrica[v-1])}">${v}</button>`).join("")}</div><div class="seg-labels"><span>Crítico</span><span>Muy alto</span></div>` : ""}</div></div>`;
-    return head2 + c.componentes.map(k => `<div class="item"><div><span class="code">${k.id}</span><strong>${esc(k.nombre)}</strong>
-        ${alt.s[k.id] ? `<p class="chosen">${esc(k.r[alt.s[k.id]-1])}</p>` : `<p class="help">${esc(k.ayuda)}</p>`}</div>
+    if (!alt.det) return head2 + `<div class="item"><div>${alt.q[c.id] ? `<p class="chosen" style="margin:0"><strong>${alt.q[c.id]}:</strong> ${esc(rubOf(c)[alt.q[c.id]-1])}</p>` : `<p class="help" style="margin:0">${esc(ayOf(c))}</p>`}
+        <details class="small" style="margin-top:4px"><summary>Ver rúbrica</summary><ol style="padding-left:18px;margin:6px 0 0">${rubOf(c).map(t=>`<li>${esc(t)}</li>`).join("")}</ol></details>${glos(c)}</div>
+      <div>${c.rubrica.length ? `<div class="seg sc" role="group" aria-label="${esc(c.nombre)}">${[1,2,3,4,5].map(v=>`<button type="button" data-q="${c.id}" data-v="${v}" aria-pressed="${alt.q[c.id]===v}" title="${esc(rubOf(c)[v-1])}">${v}</button>`).join("")}</div><div class="seg-labels"><span>Crítico</span><span>Muy alto</span></div>` : ""}</div></div>`;
+    return head2 + c.componentes.map(k => `<div class="item"><div><span class="code">${k.id}</span><strong>${esc(knom(k))}</strong>
+        ${alt.s[k.id] ? `<p class="chosen">${esc(kr(k)[alt.s[k.id]-1])}</p>` : `<p class="help">${esc(kay(k))}</p>`}</div>
         <div>${seg("2:"+k.id, alt.s[k.id], 5, "sc")}
-          <details class="small" style="margin-top:6px"><summary>Ver rúbrica</summary><ol style="padding-left:18px;margin:6px 0 0">${k.r.map(t=>`<li>${esc(t)}</li>`).join("")}</ol></details></div></div>`).join("");
+          <details class="small" style="margin-top:6px"><summary>Ver rúbrica</summary><ol style="padding-left:18px;margin:6px 0 0">${kr(k).map(t=>`<li>${esc(t)}</li>`).join("")}</ol></details></div></div>`).join("") + (glos(c) ? `<div class="item"><div>${glos(c)}</div><div></div></div>` : "");
   }).join("");
 
   const evs = S.alternativas.map(evalAlt);

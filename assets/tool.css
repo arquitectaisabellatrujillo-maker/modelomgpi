@@ -117,3 +117,4 @@ details.sheet summary{cursor:pointer}
 .fac-rate{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;margin:8px 0 2px 28px}
 .fac-ic{min-width:110px;padding-bottom:6px}
 @media (max-width:640px){.fac-rate{grid-template-columns:1fr;margin-left:0}}
+.glos{margin-top:6px}.glos dl{margin:6px 0 0}.glos dt{font-weight:700;margin-top:6px}.glos dd{margin:2px 0 0}
