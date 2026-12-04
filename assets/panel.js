@@ -1,36 +1,46 @@
 (function(){
 const M = window.MGPI, C = M.criterios, n = C.length;
-const DRAFT = "mgpi-panel-borrador-v3";
+const DRAFT = "mgpi-panel-borrador-v4";
 let st = { top:null, mx:{}, ivc:{}, marks:{}, aplic:0 };
 try { st = Object.assign(st, JSON.parse(localStorage.getItem(DRAFT)) || {}); } catch(e){}
 const keep = () => { try { localStorage.setItem(DRAFT, JSON.stringify(st)); } catch(e){} };
 
-/* Max100: el criterio más importante vale 100 y los demás se califican frente a él */
+/* Los cinco criterios: pertinencia (IVC) + importancia (Max100) en una tarjeta por criterio */
 st.top = st.top || null; st.mx = st.mx || {};
-const box = document.getElementById("mx");
-box.innerHTML = C.map(c => `<div class="mx-row" data-id="${c.id}">
-  <div class="mx-name"><strong>${c.nombre}</strong><span class="help">${c.componentes.map(k=>k.nombre).join(" · ")}</span></div>
-  <button type="button" class="mx-top" data-top="${c.id}" aria-pressed="${st.top===c.id}">Más importante</button>
-  <div class="mx-ctrl"><input type="range" min="0" max="100" step="5" data-mx="${c.id}" aria-label="Importancia de ${c.nombre} frente al más importante" value="${st.mx[c.id] ?? 50}"><output class="num" data-out="${c.id}"></output></div>
+const PERT = [[4,"Sí, está bien planteado"],[3,"Con ajustes menores"],[2,"Con cambios importantes"],[1,"No debería estar"]];
+const chips = document.getElementById("mx-chips"), cards = document.getElementById("cards");
+chips.innerHTML = C.map(c => `<button type="button" data-top="${c.id}" aria-pressed="${st.top===c.id}">${c.nombre}</button>`).join("");
+cards.innerHTML = C.map(c => `<div class="ccard" data-id="${c.id}">
+  <div class="ccard-h"><h3>${c.nombre}</h3><span class="ref-tag">Más importante · vale 100</span></div>
+  <p class="help">Incluye: ${c.componentes.map(k=>k.nombre.toLowerCase()).join("; ")}.</p>
+  <div class="q"><p class="ql">¿Está bien planteado este criterio para evaluar un anteproyecto?</p>
+    <div class="seg pert" role="group" aria-label="Pertinencia de ${c.nombre}">${PERT.map(([v,t])=>`<button type="button" data-ivc="${c.id}" data-v="${v}" aria-pressed="${st.ivc[c.id]===v}">${t}</button>`).join("")}</div>
+    <details class="small comps"><summary>Opcional: ¿le sobra algún componente?</summary>${c.componentes.map(k => `<label><input type="checkbox" data-mark="${k.id}"${st.marks[k.id]?" checked":""}> ${k.nombre}</label>`).join("")}</details></div>
+  <div class="q wq"><p class="ref-note small">Es su criterio de referencia: vale 100. Los otros cuatro se comparan con este.</p><p class="ql">¿Cuánto debería pesar frente al más importante?</p>
+    <div class="mx-ctrl"><input type="range" min="0" max="100" step="5" data-mx="${c.id}" aria-label="Peso de ${c.nombre} frente al más importante" value="${st.mx[c.id] ?? 50}"><output class="num" data-out="${c.id}"></output></div>
+    <p class="small muted mx-help">0 = no pesa nada · 50 = la mitad · 100 = lo mismo que el más importante</p></div>
 </div>`).join("");
 function paintMx(){
+  chips.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.top===st.top));
   C.forEach(c => {
-    const row = box.querySelector(`.mx-row[data-id="${c.id}"]`), r = row.querySelector("input"), o = row.querySelector("output");
+    const card = cards.querySelector(`.ccard[data-id="${c.id}"]`), r = card.querySelector("input[type=range]"), o = card.querySelector("output");
     const isTop = st.top === c.id;
-    row.classList.toggle("is-top", isTop);
-    row.querySelector(".mx-top").setAttribute("aria-pressed", isTop);
+    card.classList.toggle("is-top", isTop);
     r.disabled = isTop || !st.top;
-    if (isTop){ r.value = 100; o.textContent = "100 · referencia"; }
-    else if (st.mx[c.id] === undefined){ o.textContent = st.top ? "Mueva la barra" : "—"; row.classList.add("untouched"); }
-    else { r.value = st.mx[c.id]; o.textContent = String(st.mx[c.id]); row.classList.remove("untouched"); }
+    if (isTop){ r.value = 100; o.textContent = "100"; }
+    else if (!st.top){ o.textContent = "Elija arriba el más importante"; }
+    else if (st.mx[c.id] === undefined){ o.textContent = "Mueva la barra"; }
+    else { r.value = st.mx[c.id]; o.textContent = String(st.mx[c.id]); }
+    card.classList.toggle("untouched", !isTop && st.mx[c.id] === undefined);
   });
-  document.getElementById("mx-hint").textContent = st.top
-    ? `Ahora califique los otros cuatro criterios frente a ${C.find(c=>c.id===st.top).nombre.toLowerCase()} (100). Por ejemplo, 50 si pesa la mitad.`
-    : "Empiece por marcar el criterio que considera más importante al decidir sobre un anteproyecto.";
   updMx();
 }
-box.querySelectorAll("[data-top]").forEach(b => b.onclick = () => { st.top = b.dataset.top; delete st.mx[st.top]; keep(); box.querySelectorAll(".mx-row").forEach(r=>r.classList.remove("miss")); paintMx(); });
-box.querySelectorAll("[data-mx]").forEach(r => r.oninput = () => { st.mx[r.dataset.mx] = +r.value; keep(); r.closest(".mx-row").classList.remove("miss"); paintMx(); });
+chips.querySelectorAll("[data-top]").forEach(b => b.onclick = () => { st.top = b.dataset.top; delete st.mx[st.top]; keep(); chips.classList.remove("miss"); paintMx(); });
+cards.querySelectorAll("[data-mx]").forEach(r => r.oninput = () => { st.mx[r.dataset.mx] = +r.value; keep(); r.closest(".ccard").classList.remove("miss"); paintMx(); });
+cards.querySelectorAll("[data-ivc]").forEach(b => b.onclick = () => {
+  const id = b.dataset.ivc; st.ivc[id] = +b.dataset.v; keep();
+  b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x===b)); b.closest(".ccard").classList.remove("miss"); });
+cards.querySelectorAll("[data-mark]").forEach(i => i.onchange = () => { if (i.checked) st.marks[i.dataset.mark] = 1; else delete st.marks[i.dataset.mark]; keep(); });
 function curMx(){
   if (!st.top) return null;
   const pts = Object.fromEntries(C.map(c => [c.id, c.id===st.top ? 100 : st.mx[c.id]]));
@@ -40,25 +50,14 @@ function curMx(){
 }
 function updMx(){
   const r = curMx(), el = document.getElementById("mx-chart");
-  if (!r || !r.done){ el.innerHTML = `<p class="small muted">Cuando califique los cinco criterios verá aquí los porcentajes que resultan, junto a los del documento.</p>`; return; }
+  if (!r || !r.done){ el.innerHTML = `<p class="small muted">Cuando indique el peso de los cinco criterios verá aquí los porcentajes que resultan, junto a los del documento.</p>`; return; }
   el.innerHTML = `<div class="legend"><span><i style="background:#1F62A8"></i>Sus pesos</span><span><i style="background:#B9C4C3"></i>Ponderación del documento</span></div>` +
     hbarChart({ rows: C.map(c=>({label:c.corto, values:[{v:r.w[c.id], color:"#1F62A8", name:"Su peso", d:1},{v:c.peso, color:"#B9C4C3", name:"Documento", d:0}]})),
       max:50, ticks:[0,10,20,30,40,50], unit:" %", labelW:100, width:480, fs:13 }) +
-    `<p class="small muted">Cada porcentaje es la calificación del criterio dividida por la suma de las cinco calificaciones.</p>`;
+    `<p class="small muted">Cada porcentaje es el valor del criterio dividido por la suma de los cinco valores.</p>`;
   Tip.bind(el);
 }
 paintMx();
-
-/* IVC: solo criterios; componentes marcables opcionalmente */
-const relev = ["No relevante","Poco relevante","Relevante","Muy relevante"];
-document.getElementById("ivc").innerHTML = C.map(c => `<div class="item ivc-item"><div><strong>${c.nombre}</strong><p class="help">${c.componentes.map(k=>k.nombre).join(" · ")}</p></div>
-  <div><div class="seg" role="group" aria-label="Relevancia de ${c.nombre}">${[1,2,3,4].map(v=>`<button type="button" data-ivc="${c.id}" data-v="${v}" aria-pressed="${st.ivc[c.id]===v}" title="${relev[v-1]}">${v}</button>`).join("")}</div></div></div>`).join("") +
-  `<details class="small" style="margin-top:14px"><summary><strong>Opcional:</strong> marque componentes que considere poco relevantes</summary>
-   <div class="marks">${C.map(c => c.componentes.map(k => `<label><input type="checkbox" data-mark="${k.id}"${st.marks[k.id]?" checked":""}> ${k.nombre} <span class="muted">(${c.corto})</span></label>`).join("")).join("")}</div></details>`;
-document.querySelectorAll("[data-ivc]").forEach(b => b.onclick = () => {
-  const id = b.dataset.ivc; st.ivc[id] = +b.dataset.v; keep();
-  b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x===b)); b.closest(".item").classList.remove("miss"); });
-document.querySelectorAll("[data-mark]").forEach(i => i.onchange = () => { if (i.checked) st.marks[i.dataset.mark] = 1; else delete st.marks[i.dataset.mark]; keep(); });
 
 /* aplicabilidad */
 const ap = document.getElementById("aplic");
@@ -78,10 +77,10 @@ form.addEventListener("submit", async e => {
   const msg = document.getElementById("form-msg"); msg.textContent = "";
   const missing = [];
   ["nombre","profesion","anios","sector"].forEach(id => { const el = document.getElementById(id); if (!el.value.trim()){ missing.push(el); el.setAttribute("aria-invalid","true"); } else el.removeAttribute("aria-invalid"); });
-  if (!st.top){ const f = box.querySelector(".mx-row"); box.querySelectorAll(".mx-row").forEach(x=>x.classList.add("miss")); missing.push(f); }
-  else C.forEach(c => { if (c.id !== st.top && st.mx[c.id] === undefined){ const f = box.querySelector(`.mx-row[data-id="${c.id}"]`); f.classList.add("miss"); missing.push(f); } });
-  const ivcIds = C.map(c => c.id);
-  ivcIds.forEach(id => { if (!st.ivc[id]){ const b = document.querySelector(`[data-ivc="${id}"]`); b.closest(".item").classList.add("miss"); missing.push(b.closest(".item")); } });
+  if (!st.top){ chips.classList.add("miss"); missing.push(chips); }
+  C.forEach(c => { const card = cards.querySelector(`.ccard[data-id="${c.id}"]`);
+    const sinPeso = st.top && c.id !== st.top && st.mx[c.id] === undefined;
+    if (!st.ivc[c.id] || sinPeso){ card.classList.add("miss"); missing.push(card); } });
   if (!st.aplic){ ap.classList.add("miss"); missing.push(ap); }
   if (missing.length){ msg.textContent = `Faltan ${missing.length} respuestas, marcadas en rojo. Complete y vuelva a enviar.`; missing[0].scrollIntoView({behavior:"smooth", block:"center"}); return; }
 

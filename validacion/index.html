@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Panel de expertos · Validación del MGPI-Costos</title>
-<meta name="description" content="Formulario de validación del MGPI-Costos: importancia de los cinco criterios (método Max100) e Índice de Validez de Contenido.">
+<meta name="description" content="Formulario de validación del MGPI-Costos: pertinencia (IVC) e importancia (método Max100) de los cinco criterios.">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/style.css">
 <link rel="stylesheet" href="/assets/tool.css">
@@ -40,23 +40,20 @@
     </section>
 
     <section class="sheet psec">
-      <div class="m-head"><div class="m-code">2</div><div><h2>Importancia de los criterios</h2>
-        <p>Queremos saber cuánto debería pesar cada criterio al decidir sobre un anteproyecto. Primero marque el que considera <strong>más importante</strong>: vale 100. Luego califique los otros cuatro frente a ese, de 0 a 100. Por ejemplo, 50 significa que pesa la mitad; 100, que pesa lo mismo.</p></div></div>
-      <p id="mx-hint" class="mx-hint" aria-live="polite"></p>
-      <div id="mx"></div>
+      <div class="m-head"><div class="m-code">2</div><div><h2>Los cinco criterios</h2>
+        <p>Para cada criterio le hacemos dos preguntas distintas: si está bien planteado para evaluar un anteproyecto, y cuánto debería pesar en la decisión.</p></div></div>
+      <div class="mx-pick">
+        <p class="mx-q"><strong>Para empezar:</strong> ¿cuál de los cinco criterios es el más importante al decidir sobre un anteproyecto? Ese criterio será la referencia y valdrá 100.</p>
+        <div class="seg mx-chips" id="mx-chips" role="group" aria-label="Criterio más importante"></div>
+      </div>
+      <div id="cards"></div>
       <div class="ahp-out">
         <div><h3>Pesos que resultan de sus respuestas</h3><div id="mx-chart"></div></div>
       </div>
     </section>
 
     <section class="sheet psec">
-      <div class="m-head"><div class="m-code">3</div><div><h2>Pertinencia de los criterios</h2>
-        <p>¿Qué tan relevante es cada criterio para evaluar un anteproyecto? 1 no relevante · 2 poco relevante · 3 relevante · 4 muy relevante.</p></div></div>
-      <div id="ivc"></div>
-    </section>
-
-    <section class="sheet psec">
-      <div class="m-head"><div class="m-code">4</div><div><h2>Opinión general</h2></div></div>
+      <div class="m-head"><div class="m-code">3</div><div><h2>Opinión general</h2></div></div>
       <div class="field"><label>¿Qué tan aplicable sería el MGPI-Costos en su contexto profesional real?</label>
         <div class="seg" id="aplic" role="group" aria-label="Aplicabilidad"></div>
         <div class="seg-labels"><span>1 · Nada aplicable</span><span>4 · Muy aplicable</span></div></div>
