@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Panel de expertos · Validación del MGPI-Costos</title>
-<meta name="description" content="Formulario de validación del MGPI-Costos: comparación por pares (AHP) de los cinco criterios e Índice de Validez de Contenido.">
+<meta name="description" content="Formulario de validación del MGPI-Costos: importancia de los cinco criterios (método Max100) e Índice de Validez de Contenido.">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/style.css">
 <link rel="stylesheet" href="/assets/tool.css">
@@ -15,8 +15,8 @@
 <!-- Formulario estático para que Netlify detecte los campos -->
 <form name="panel-expertos" data-netlify="true" netlify-honeypot="bot-field" hidden>
   <input name="bot-field"><input name="nombre"><input name="profesion"><input name="anios">
-  <input name="sector"><textarea name="componentes_marcados"></textarea><textarea name="ahp_juicios"></textarea>
-  <textarea name="ahp_pesos"></textarea><input name="ahp_rc"><textarea name="ivc"></textarea><input name="aplicabilidad">
+  <input name="sector"><textarea name="componentes_marcados"></textarea><input name="max100_top"><textarea name="max100_puntajes"></textarea>
+  <textarea name="pesos"></textarea><textarea name="ivc"></textarea><input name="aplicabilidad">
   <textarea name="comentarios"></textarea><input name="fecha">
 </form>
 
@@ -40,14 +40,12 @@
     </section>
 
     <section class="sheet psec">
-      <div class="m-head"><div class="m-code">2</div><div><h2>Comparación entre criterios</h2>
-        <p>En cada par, marque hacia el lado del criterio que pesa más al decidir sobre un anteproyecto. Cuanto más lejos del centro, más importante. El centro significa igual de importantes.</p></div></div>
-      <details class="small" style="margin-bottom:14px"><summary>Qué significa cada criterio</summary><dl id="crit-def" class="defs"></dl></details>
-      <div class="scale-key small muted"><span>Mucho más importante</span><span>Igual</span><span>Mucho más importante</span></div>
-      <div id="pairs"></div>
+      <div class="m-head"><div class="m-code">2</div><div><h2>Importancia de los criterios</h2>
+        <p>Queremos saber cuánto debería pesar cada criterio al decidir sobre un anteproyecto. Primero marque el que considera <strong>más importante</strong>: vale 100. Luego califique los otros cuatro frente a ese, de 0 a 100. Por ejemplo, 50 significa que pesa la mitad; 100, que pesa lo mismo.</p></div></div>
+      <p id="mx-hint" class="mx-hint" aria-live="polite"></p>
+      <div id="mx"></div>
       <div class="ahp-out">
-        <div><h3>Pesos resultantes de sus respuestas</h3><div id="ahp-chart"></div></div>
-        <div id="ahp-cr"></div>
+        <div><h3>Pesos que resultan de sus respuestas</h3><div id="mx-chart"></div></div>
       </div>
     </section>
 
@@ -79,7 +77,6 @@
 
 <script src="/assets/data.js"></script>
 <script src="/assets/common.js"></script>
-<script src="/assets/ahp.js"></script>
 <script src="/assets/panel.js"></script>
 </body>
 </html>

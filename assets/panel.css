@@ -39,3 +39,15 @@
 .marks label{font-weight:400;font-size:.88rem;display:flex;gap:6px;align-items:baseline}
 @media (max-width:700px){.marks{grid-template-columns:1fr}}
 .pair{padding:8px 0}
+
+.mx-hint{font-weight:600;color:var(--blue);margin:0 0 8px}
+.mx-row{display:grid;grid-template-columns:1fr 150px 260px;gap:8px 16px;align-items:center;padding:12px 8px;border-bottom:1px solid var(--line-soft)}
+.mx-name{display:flex;flex-direction:column;gap:2px}.mx-name .help{margin:0;font-size:.8rem}
+.mx-top{font:inherit;font-size:.85rem;font-weight:600;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 10px;cursor:pointer}
+.mx-top[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.mx-ctrl{display:flex;align-items:center;gap:10px}.mx-ctrl input{flex:1;accent-color:var(--blue)}
+.mx-ctrl output{min-width:96px;text-align:right;font-weight:700}
+.mx-row.untouched .mx-ctrl output{font-weight:500;color:var(--ink-3);font-size:.85rem}
+.mx-row.is-top{background:#eef3fa}
+.mx-row.miss{background:var(--bad-soft)}
+@media (max-width:760px){.mx-row{grid-template-columns:1fr auto}.mx-ctrl{grid-column:1/-1}}

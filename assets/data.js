@@ -245,7 +245,4 @@ window.MGPI = {
     cMin: 5, cMax: 25,
     reservaDefecto: 10
   },
-
-  /* AHP — índice aleatorio de Saaty */
-  ahpRI: { 1: 0, 2: 0, 3: 0.58, 4: 0.90, 5: 1.12, 6: 1.24, 7: 1.32 }
 };

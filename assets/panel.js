@@ -1,57 +1,53 @@
 (function(){
 const M = window.MGPI, C = M.criterios, n = C.length;
-const DRAFT = "mgpi-panel-borrador-v2";
-let st = { pos:{}, ivc:{}, marks:{}, aplic:0 };
+const DRAFT = "mgpi-panel-borrador-v3";
+let st = { top:null, mx:{}, ivc:{}, marks:{}, aplic:0 };
 try { st = Object.assign(st, JSON.parse(localStorage.getItem(DRAFT)) || {}); } catch(e){}
 const keep = () => { try { localStorage.setItem(DRAFT, JSON.stringify(st)); } catch(e){} };
 
-/* definiciones */
-document.getElementById("crit-def").innerHTML = C.map(c =>
-  `<dt>${c.nombre}</dt><dd>${c.componentes.map(k=>k.nombre).join("; ")}.</dd>`).join("");
-
-/* pares AHP */
-const pairs = AHP.pairs(n);
-const steps = [-4,-3,-2,-1,0,1,2,3,4];
-document.getElementById("pairs").innerHTML = pairs.map(([i,j]) => {
-  const k = i+"-"+j, p = st.pos[k] ?? null;
-  return `<fieldset class="pair" data-k="${k}">
-    <legend class="sr">¿Qué es más importante: ${C[i].nombre} o ${C[j].nombre}?</legend>
-    <div class="pl">${C[i].nombre}</div>
-    <div class="scale" role="radiogroup">${steps.map(s => `<label class="dot${s===0?' mid':''}" title="${Math.abs(s)*2+1}">
-      <input type="radio" name="p${k}" value="${s}"${p===s?' checked':''}><span></span><em>${Math.abs(s)*2+1}</em></label>`).join("")}</div>
-    <div class="pr">${C[j].nombre}</div>
-    <p class="pv small" aria-live="polite"></p>
-  </fieldset>`;
-}).join("");
-function pairText(k){ const [i,j] = k.split("-").map(Number), p = st.pos[k];
-  if (p === undefined || p === null) return "Sin responder";
-  if (p === 0) return "Igual de importantes (1)";
-  const a = Math.abs(p)*2+1, who = p<0 ? C[i].corto : C[j].corto;
-  const w = {3:"moderadamente",5:"fuertemente",7:"muy fuertemente",9:"extremadamente"}[a];
-  return `${who} es ${w} más importante (${a})`; }
-document.querySelectorAll(".pair").forEach(f => {
-  const k = f.dataset.k; f.querySelector(".pv").textContent = pairText(k);
-  f.querySelectorAll("input").forEach(r => r.onchange = () => { st.pos[k] = +r.value; keep(); f.querySelector(".pv").textContent = pairText(k); f.classList.remove("miss"); updAHP(); });
-});
-function curAHP(){
-  const vals = {}; let done = 0;
-  pairs.forEach(([i,j]) => { const k=i+"-"+j; if (st.pos[k] !== undefined && st.pos[k] !== null){ vals[k] = AHP.posToVal(st.pos[k]); done++; } else vals[k] = 1; });
-  return { vals, done, ...AHP.weights(AHP.matrix(n, vals)) };
+/* Max100: el criterio más importante vale 100 y los demás se califican frente a él */
+st.top = st.top || null; st.mx = st.mx || {};
+const box = document.getElementById("mx");
+box.innerHTML = C.map(c => `<div class="mx-row" data-id="${c.id}">
+  <div class="mx-name"><strong>${c.nombre}</strong><span class="help">${c.componentes.map(k=>k.nombre).join(" · ")}</span></div>
+  <button type="button" class="mx-top" data-top="${c.id}" aria-pressed="${st.top===c.id}">Más importante</button>
+  <div class="mx-ctrl"><input type="range" min="0" max="100" step="5" data-mx="${c.id}" aria-label="Importancia de ${c.nombre} frente al más importante" value="${st.mx[c.id] ?? 50}"><output class="num" data-out="${c.id}"></output></div>
+</div>`).join("");
+function paintMx(){
+  C.forEach(c => {
+    const row = box.querySelector(`.mx-row[data-id="${c.id}"]`), r = row.querySelector("input"), o = row.querySelector("output");
+    const isTop = st.top === c.id;
+    row.classList.toggle("is-top", isTop);
+    row.querySelector(".mx-top").setAttribute("aria-pressed", isTop);
+    r.disabled = isTop || !st.top;
+    if (isTop){ r.value = 100; o.textContent = "100 · referencia"; }
+    else if (st.mx[c.id] === undefined){ o.textContent = st.top ? "Mueva la barra" : "—"; row.classList.add("untouched"); }
+    else { r.value = st.mx[c.id]; o.textContent = String(st.mx[c.id]); row.classList.remove("untouched"); }
+  });
+  document.getElementById("mx-hint").textContent = st.top
+    ? `Ahora califique los otros cuatro criterios frente a ${C.find(c=>c.id===st.top).nombre.toLowerCase()} (100). Por ejemplo, 50 si pesa la mitad.`
+    : "Empiece por marcar el criterio que considera más importante al decidir sobre un anteproyecto.";
+  updMx();
 }
-function updAHP(){
-  const r = curAHP();
-  document.getElementById("ahp-chart").innerHTML = `<div class="legend"><span><i style="background:#1F62A8"></i>Sus pesos</span><span><i style="background:#B9C4C3"></i>Ponderación del documento</span></div>` +
-    hbarChart({ rows: C.map((c,i)=>({label:c.corto, values:[{v:r.w[i]*100, color:"#1F62A8", name:"Su peso", d:1},{v:c.peso, color:"#B9C4C3", name:"Documento", d:0}]})),
-      max:50, ticks:[0,10,20,30,40,50], unit:" %", labelW:100, width:480, fs:13 });
-  Tip.bind(document.getElementById("ahp-chart"));
-  const crEl = document.getElementById("ahp-cr");
-  if (r.done < pairs.length){ crEl.innerHTML = `<p class="small muted">Ha respondido ${r.done} de ${pairs.length} comparaciones.</p>`; return; }
-  const ok = r.CR < 0.10;
-  crEl.innerHTML = `<div class="result" style="--cols:1"><div><div class="k">Razón de consistencia (RC)</div><div class="v num">${fmt(r.CR,3)}</div></div></div>
-    <p>${ok ? '<span class="tag ok">Consistente</span> Sus comparaciones son coherentes entre sí (RC &lt; 0,10).'
-      : '<span class="tag warn">Revise</span> Algunas comparaciones se contradicen (RC ≥ 0,10). Por ejemplo, si A pesa más que B y B más que C, A debería pesar más que C. Puede ajustar los pares y el valor se recalcula. También puede enviar así; se tendrá en cuenta en el análisis.'}</p>`;
+box.querySelectorAll("[data-top]").forEach(b => b.onclick = () => { st.top = b.dataset.top; delete st.mx[st.top]; keep(); box.querySelectorAll(".mx-row").forEach(r=>r.classList.remove("miss")); paintMx(); });
+box.querySelectorAll("[data-mx]").forEach(r => r.oninput = () => { st.mx[r.dataset.mx] = +r.value; keep(); r.closest(".mx-row").classList.remove("miss"); paintMx(); });
+function curMx(){
+  if (!st.top) return null;
+  const pts = Object.fromEntries(C.map(c => [c.id, c.id===st.top ? 100 : st.mx[c.id]]));
+  if (C.some(c => pts[c.id] === undefined)) return { pts, done:false };
+  const sum = C.reduce((a,c)=>a+pts[c.id],0);
+  return { pts, done:true, w: Object.fromEntries(C.map(c => [c.id, sum ? pts[c.id]/sum*100 : 0])) };
 }
-updAHP();
+function updMx(){
+  const r = curMx(), el = document.getElementById("mx-chart");
+  if (!r || !r.done){ el.innerHTML = `<p class="small muted">Cuando califique los cinco criterios verá aquí los porcentajes que resultan, junto a los del documento.</p>`; return; }
+  el.innerHTML = `<div class="legend"><span><i style="background:#1F62A8"></i>Sus pesos</span><span><i style="background:#B9C4C3"></i>Ponderación del documento</span></div>` +
+    hbarChart({ rows: C.map(c=>({label:c.corto, values:[{v:r.w[c.id], color:"#1F62A8", name:"Su peso", d:1},{v:c.peso, color:"#B9C4C3", name:"Documento", d:0}]})),
+      max:50, ticks:[0,10,20,30,40,50], unit:" %", labelW:100, width:480, fs:13 }) +
+    `<p class="small muted">Cada porcentaje es la calificación del criterio dividida por la suma de las cinco calificaciones.</p>`;
+  Tip.bind(el);
+}
+paintMx();
 
 /* IVC: solo criterios; componentes marcables opcionalmente */
 const relev = ["No relevante","Poco relevante","Relevante","Muy relevante"];
@@ -82,19 +78,20 @@ form.addEventListener("submit", async e => {
   const msg = document.getElementById("form-msg"); msg.textContent = "";
   const missing = [];
   ["nombre","profesion","anios","sector"].forEach(id => { const el = document.getElementById(id); if (!el.value.trim()){ missing.push(el); el.setAttribute("aria-invalid","true"); } else el.removeAttribute("aria-invalid"); });
-  pairs.forEach(([i,j]) => { const k=i+"-"+j; if (st.pos[k]===undefined || st.pos[k]===null){ const f = document.querySelector(`.pair[data-k="${k}"]`); f.classList.add("miss"); missing.push(f); } });
+  if (!st.top){ const f = box.querySelector(".mx-row"); box.querySelectorAll(".mx-row").forEach(x=>x.classList.add("miss")); missing.push(f); }
+  else C.forEach(c => { if (c.id !== st.top && st.mx[c.id] === undefined){ const f = box.querySelector(`.mx-row[data-id="${c.id}"]`); f.classList.add("miss"); missing.push(f); } });
   const ivcIds = C.map(c => c.id);
   ivcIds.forEach(id => { if (!st.ivc[id]){ const b = document.querySelector(`[data-ivc="${id}"]`); b.closest(".item").classList.add("miss"); missing.push(b.closest(".item")); } });
   if (!st.aplic){ ap.classList.add("miss"); missing.push(ap); }
   if (missing.length){ msg.textContent = `Faltan ${missing.length} respuestas, marcadas en rojo. Complete y vuelva a enviar.`; missing[0].scrollIntoView({behavior:"smooth", block:"center"}); return; }
 
-  const r = curAHP();
+  const r = curMx();
   const data = {
     "form-name":"panel-expertos", "bot-field":"",
     nombre: v("nombre"), profesion: v("profesion"), anios: v("anios"), sector: v("sector"),
-    ahp_juicios: JSON.stringify(r.vals),
-    ahp_pesos: JSON.stringify(Object.fromEntries(C.map((c,i)=>[c.id, +(r.w[i]*100).toFixed(2)]))),
-    ahp_rc: r.CR.toFixed(4),
+    max100_top: st.top,
+    max100_puntajes: JSON.stringify(r.pts),
+    pesos: JSON.stringify(Object.fromEntries(C.map(c=>[c.id, +r.w[c.id].toFixed(2)]))),
     ivc: JSON.stringify(st.ivc), aplicabilidad: String(st.aplic),
     componentes_marcados: JSON.stringify(Object.keys(st.marks)), comentarios: v("comentarios"), fecha: new Date().toISOString()
   };

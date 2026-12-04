@@ -430,7 +430,7 @@ function bind(v){
       if (!d.pesos || !d.n) { wp.textContent = "El panel aún no tiene resultados"; return; }
       M.criterios.forEach(c => S.pesos[c.id] = Math.round(d.pesos[c.id]));
       const diff = 100 - Object.values(S.pesos).reduce((a,b)=>a+b,0); S.pesos.financiera += diff;
-      S.pesosFuente = `Ponderaciones del panel AHP (${d.n} expertos, ${d.fecha})`; save(); rerenderKeepScroll();
+      S.pesosFuente = `Ponderaciones del panel de expertos (${d.n} expertos, ${d.fecha})`; save(); rerenderKeepScroll();
     } catch(e){ wp.textContent = "No se pudieron cargar los resultados"; } };
   v.querySelectorAll("[data-m4]").forEach(i => { i.oninput = () => { S.m4[i.dataset.m4] = i.value; save(); renderStepper(); }; i.onchange = i.oninput; });
   const pr = v.querySelector("#btn-print"); if (pr) pr.onclick = () => window.print();
