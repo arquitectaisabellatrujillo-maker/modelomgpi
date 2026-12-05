@@ -1,33 +1,31 @@
 (function(){
-const M = window.MGPI, C = M.criterios, n = C.length;
-const ITEMS = C.map(c => ({id:c.id, name:c.nombre, crit:true}));
-const COMPS = C.flatMap(c => c.componentes.map(k => ({id:k.id, name:k.nombre, crit:c.corto})));
+const M = window.MGPI, C = M.criterios;
 const umbral = N => N >= 6 ? 0.78 : 1.0;
 
 function compute(rows){
-  const list = rows.map(r => ({ ...r, w: safe(r.pesos), ivc: safe(r.ivc), aplic: +r.aplicabilidad, anios: +r.anios }))
-                   .filter(r => r.w && r.ivc && C.every(c => typeof r.w[c.id] === "number"));
+  const all = rows.map(r => ({ ...r, imp: safe(r.importancia), util: +r.utilidad }))
+                  .filter(r => r.imp && C.every(c => r.imp[c.id] >= 1 && r.imp[c.id] <= 5));
+  const list = all.filter(r => r.anios !== "Menos de 5");
   const N = list.length;
-  if (!N) return { n:0 };
-  const pesos = {}, de = {};
-  C.forEach(c => { const v = list.map(r => r.w[c.id]); const m = v.reduce((a,b)=>a+b,0)/N;
-    pesos[c.id] = +m.toFixed(2); de[c.id] = +(N>1 ? Math.sqrt(v.reduce((a,x)=>a+(x-m)**2,0)/(N-1)) : 0).toFixed(2); });
-  const ivc = {}; ITEMS.forEach(it => { const v = list.map(r => r.ivc[it.id]).filter(Boolean); ivc[it.id] = v.length ? v.filter(x => x>=3).length / v.length : null; });
-  const comps = ITEMS.map(i=>ivc[i.id]).filter(x=>x!==null);
-  const marcas = {}; list.forEach(r => (safe(r.componentes_marcados)||[]).forEach(id => marcas[id] = (marcas[id]||0)+1));
-  const top = count(list.map(r => r.max100_top));
+  if (!N) return { n:0, excluidos: all.length };
+  const media = {}, de = {}, ivc = {};
+  C.forEach(c => { const v = list.map(r => +r.imp[c.id]); const m = v.reduce((a,b)=>a+b,0)/N;
+    media[c.id] = +m.toFixed(2); de[c.id] = +(N>1 ? Math.sqrt(v.reduce((a,x)=>a+(x-m)**2,0)/(N-1)) : 0).toFixed(2);
+    ivc[c.id] = +(v.filter(x => x>=3).length / N).toFixed(3); });
+  const sm = C.reduce((a,c)=>a+media[c.id],0);
+  const pesos = Object.fromEntries(C.map(c => [c.id, +(media[c.id]/sm*100).toFixed(2)]));
   return {
-    metodo: "Max100", n: N, fecha: new Date().toISOString().slice(0,10),
-    pesos, de, deProm: +(C.reduce((a,c)=>a+de[c.id],0)/C.length).toFixed(2), masImportante: top,
-    ivc, marcas, scviAve: comps.length ? +(comps.reduce((a,b)=>a+b,0)/comps.length).toFixed(3) : null,
-    aplicabilidad: +(list.filter(r => r.aplic >= 3).length / N * 100).toFixed(1),
-    perfil: { aniosProm: +(list.reduce((a,r)=>a+(r.anios||0),0)/N).toFixed(1),
-              profesiones: count(list.map(r=>r.profesion)), sectores: count(list.map(r=>r.sector)) },
-    individuales: list.map((r,i) => ({ experto: "X"+(i+1), profesion: r.profesion, anios: r.anios, top: r.max100_top, pesos: r.w }))
+    metodo: "Calificación directa de 1 a 5", n: N, excluidos: all.length - N, fecha: new Date().toISOString().slice(0,10),
+    media, de, pesos, ivc, scviAve: +(C.reduce((a,c)=>a+ivc[c.id],0)/C.length).toFixed(3),
+    utilidad: +(list.filter(r => r.util >= 4).length / N * 100).toFixed(1),
+    perfil: { profesiones: count(list.map(r=>r.profesion)), anios: count(list.map(r=>r.anios)), sectores: count(list.map(r=>r.sector)) },
+    comentarios: list.map(r => r.comentarios).filter(x => x && x.trim()),
+    individuales: list.map((r,i) => ({ experto: "X"+(i+1), profesion: r.profesion, anios: r.anios, imp: r.imp }))
   };
 }
 function safe(s){ try { return typeof s === "string" ? JSON.parse(s) : s; } catch(e){ return null; } }
 function count(a){ return a.reduce((o,x)=>{ if(x) o[x]=(o[x]||0)+1; return o; },{}); }
+const lista = o => Object.entries(o||{}).map(([k,v])=>`${esc(k)}: ${v}`).join(" · ");
 
 function view(d){
   const out = document.getElementById("out");
@@ -39,37 +37,28 @@ function view(d){
   }
   const t = umbral(d.n);
   const chart = hbarChart({ rows: C.map(c => ({label:c.nombre, values:[{v:d.pesos[c.id],color:"#1F62A8",name:"Panel",d:1},{v:c.peso,color:"#B9C4C3",name:"Documento",d:0}]})), max:50, ticks:[0,10,20,30,40,50], unit:" %", labelW:180, width:640 });
-  const ivcRows = ITEMS.map(it => { const v = d.ivc[it.id]; const ok = v !== null && v >= t;
-    return `<tr><td>${esc(it.name)}</td>
-      <td class="r num">${v===null?"—":fmt(v,2)}</td><td>${v===null?"":ok?'<span class="ivc-ok">Aceptado</span>':'<span class="ivc-bad">Revisar</span>'}</td></tr>`; }).join("");
-  const rev = ITEMS.filter(it => d.ivc[it.id] !== null && d.ivc[it.id] < t);
+  const rev = C.filter(c => d.ivc[c.id] < t);
   out.innerHTML = `
     <div class="result" style="--cols:4">
-      <div><div class="k">Expertos</div><div class="v num">${d.n}</div></div>
-      <div><div class="k">Dispersión promedio (DE)</div><div class="v num">${fmt(d.deProm,1)}<small> pp</small></div></div>
-      <div><div class="k">IVC promedio (S-CVI/Ave)</div><div class="v num">${fmt(d.scviAve,2)}</div></div>
-      <div><div class="k">Lo consideran aplicable</div><div class="v num">${fmt(d.aplicabilidad,0)}<small> %</small></div></div>
+      <div><div class="k">Expertos válidos</div><div class="v num">${d.n}</div></div>
+      <div><div class="k">Excluidos (menos de 5 años)</div><div class="v num">${d.excluidos||0}</div></div>
+      <div><div class="k">IVC promedio</div><div class="v num">${fmt(d.scviAve,2)}</div></div>
+      <div><div class="k">La consideran útil (4 o 5)</div><div class="v num">${fmt(d.utilidad,0)}<small> %</small></div></div>
     </div>
-    <p class="small muted">Actualizado: ${esc(d.fecha)}. Pesos del panel = promedio de los pesos de cada experto (método Max100). DE = desviación estándar entre expertos, en puntos porcentuales; con 10 o más se hace una segunda ronda. Una diferencia de 5 puntos o más frente al documento indica que hay que ajustar el peso. Umbral de aceptación del IVC con ${d.n} expertos: ${fmt(t,2)}.</p>
+    <p class="small muted">Actualizado: ${esc(d.fecha)}. Cada experto calificó de 1 a 5 la importancia de cada criterio. Peso del panel = promedio del criterio dividido por la suma de los cinco promedios. DE = desviación estándar de las calificaciones; con 1,0 o más se hace una segunda ronda. Una diferencia de 5 puntos o más frente al documento indica que hay que ajustar el peso. IVC = proporción de expertos que calificaron 3, 4 o 5; umbral con ${d.n} expertos: ${fmt(t,2)}.</p>
     <div class="layout2">
       <div class="sheet"><h3>Ponderaciones de los criterios</h3>
-        <div class="legend"><span><i style="background:#1F62A8"></i>Panel (promedio)</span><span><i style="background:#B9C4C3"></i>Ponderación del documento</span></div>${chart}
-        <table class="tbl" style="margin-top:12px"><thead><tr><th>Criterio</th><th class="r">Documento</th><th class="r">Panel</th><th class="r">DE</th><th class="r">Diferencia</th></tr></thead><tbody>
-        ${C.map(c=>{const df=d.pesos[c.id]-c.peso;return `<tr><td>${c.nombre}</td><td class="r num">${c.peso} %</td><td class="r num">${fmt(d.pesos[c.id],1)} %</td><td class="r num">${fmt(d.de[c.id],1)}${d.de[c.id]>=10?' <span class="tag warn">Segunda ronda</span>':''}</td><td class="r num">${(df>0?"+":"")+fmt(df,1)}${Math.abs(df)>=5?' <span class="tag warn">Ajustar</span>':''}</td></tr>`}).join("")}</tbody></table></div>
+        <div class="legend"><span><i style="background:#1F62A8"></i>Panel</span><span><i style="background:#B9C4C3"></i>Ponderación del documento</span></div>${chart}
+        <div class="scroll-x"><table class="tbl" style="margin-top:12px"><thead><tr><th>Criterio</th><th class="r">Promedio (1–5)</th><th class="r">DE</th><th class="r">Documento</th><th class="r">Panel</th><th class="r">Diferencia</th><th class="r">IVC</th></tr></thead><tbody>
+        ${C.map(c=>{const df=d.pesos[c.id]-c.peso;return `<tr><td>${c.nombre}</td><td class="r num">${fmt(d.media[c.id],2)}</td><td class="r num">${fmt(d.de[c.id],2)}${d.de[c.id]>=1?' <span class="tag warn">Segunda ronda</span>':''}</td><td class="r num">${c.peso} %</td><td class="r num">${fmt(d.pesos[c.id],1)} %</td><td class="r num">${(df>0?"+":"")+fmt(df,1)}${Math.abs(df)>=5?' <span class="tag warn">Ajustar</span>':''}</td><td class="r num">${fmt(d.ivc[c.id],2)} ${d.ivc[c.id]>=t?'<span class="ivc-ok">Aceptado</span>':'<span class="ivc-bad">Revisar</span>'}</td></tr>`}).join("")}</tbody></table></div></div>
       <div class="sheet"><h3>Perfil del panel</h3>
-        <p>Experiencia promedio: <strong>${fmt(d.perfil.aniosProm,1)} años</strong>.</p>
-        <p class="small">${Object.entries(d.perfil.profesiones).map(([k,v])=>`${esc(k)}: ${v}`).join(" · ")}</p>
-        <p class="small">${Object.entries(d.perfil.sectores).map(([k,v])=>`${esc(k)}: ${v}`).join(" · ")}</p>
-        ${rev.length?`<h3 style="margin-top:16px">Criterios por revisar</h3><ul class="critical-list">${rev.map(r=>`<li><span class="tag warn">${fmt(d.ivc[r.id],2)}</span>${esc(r.name)}</li>`).join("")}</ul>`:`<p><span class="tag ok">Todos los criterios superan el umbral del IVC</span></p>`}
+        <p class="small">${lista(d.perfil.profesiones)}</p><p class="small">Experiencia: ${lista(d.perfil.anios)}</p><p class="small">Sector: ${lista(d.perfil.sectores)}</p>
+        ${rev.length?`<h3 style="margin-top:16px">Criterios por revisar</h3><ul class="critical-list">${rev.map(c=>`<li><span class="tag warn">${fmt(d.ivc[c.id],2)}</span>${esc(c.nombre)}</li>`).join("")}</ul>`:`<p><span class="tag ok">Todos los criterios superan el umbral del IVC</span></p>`}
+        ${d.comentarios&&d.comentarios.length?`<h3 style="margin-top:16px">Comentarios</h3><ul>${d.comentarios.map(x=>`<li class="small">${esc(x)}</li>`).join("")}</ul>`:""}
       </div>
     </div>
-    <div class="sheet" style="margin-top:20px"><h3>Índice de Validez de Contenido por criterio</h3>
-      <div class="scroll-x"><table class="tbl"><thead><tr><th>Elemento</th><th class="r">I-CVI</th><th>Resultado</th></tr></thead><tbody>${ivcRows}</tbody></table></div>
-      <p class="small muted">I-CVI = proporción de expertos que califican el criterio como relevante (3) o muy relevante (4).</p>
-      <h3 style="margin-top:18px">Componentes señalados como poco relevantes</h3>
-      ${Object.keys(d.marcas||{}).length ? `<table class="tbl"><thead><tr><th>Componente</th><th>Criterio</th><th class="r">Expertos que lo marcaron</th></tr></thead><tbody>${COMPS.filter(k=>d.marcas[k.id]).sort((a,b)=>d.marcas[b.id]-d.marcas[a.id]).map(k=>`<tr><td>${esc(k.name)}</td><td>${esc(k.crit)}</td><td class="r num">${d.marcas[k.id]} de ${d.n}${d.marcas[k.id]/d.n>=0.5?' <span class="tag warn">Revisar</span>':''}</td></tr>`).join("")}</tbody></table>` : `<p class="muted small">Ningún experto marcó componentes como poco relevantes.</p>`}</div>
-    <div class="sheet" style="margin-top:20px"><h3>Pesos individuales</h3><div class="scroll-x"><table class="tbl"><thead><tr><th>Experto</th><th>Profesión</th><th class="r">Años</th>${C.map(c=>`<th class="r">${c.corto}</th>`).join("")}<th>Más importante</th></tr></thead><tbody>
-      ${d.individuales.map(r=>`<tr><td>${r.experto}</td><td>${esc(r.profesion)}</td><td class="r num">${r.anios}</td>${C.map(c=>`<td class="r num">${r.pesos?fmt(r.pesos[c.id],1):"—"}</td>`).join("")}<td>${esc((C.find(c=>c.id===r.top)||{}).corto||"—")}</td></tr>`).join("")}</tbody></table></div></div>`;
+    <div class="sheet" style="margin-top:20px"><h3>Calificaciones individuales</h3><div class="scroll-x"><table class="tbl"><thead><tr><th>Experto</th><th>Profesión</th><th>Experiencia</th>${C.map(c=>`<th class="r">${c.corto}</th>`).join("")}</tr></thead><tbody>
+      ${d.individuales.map(r=>`<tr><td>${r.experto}</td><td>${esc(r.profesion)}</td><td>${esc(r.anios)}</td>${C.map(c=>`<td class="r num">${r.imp[c.id]}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
   Tip.bind(out);
 }
 
