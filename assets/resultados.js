@@ -2,12 +2,18 @@
 const M = window.MGPI, C = M.criterios;
 const umbral = N => N >= 6 ? 0.78 : 1.0;
 
+const MIN_N = 6;
 function compute(rows){
+  const recibidas = rows.map(r => {
+    const imp = safe(r.importancia), ok = imp && C.every(c => imp[c.id] >= 1 && imp[c.id] <= 5);
+    const motivo = !ok ? "Formato anterior del formulario (no comparable)" : r.anios === "Menos de 5" ? "Menos de 5 años de experiencia" : "";
+    return { fecha: (r.fecha||"").slice(0,10), profesion: r.profesion||"—", anios: r.anios||"—", sector: r.sector||"—", imp: ok ? imp : null, valida: ok && !motivo, motivo };
+  });
   const all = rows.map(r => ({ ...r, imp: safe(r.importancia), util: +r.utilidad }))
                   .filter(r => r.imp && C.every(c => r.imp[c.id] >= 1 && r.imp[c.id] <= 5));
   const list = all.filter(r => r.anios !== "Menos de 5");
   const N = list.length;
-  if (!N) return { n:0, excluidos: all.length };
+  if (!N) return { n:0, recibidas, excluidos: rows.length };
   const media = {}, de = {}, ivc = {};
   C.forEach(c => { const v = list.map(r => +r.imp[c.id]); const m = v.reduce((a,b)=>a+b,0)/N;
     media[c.id] = +m.toFixed(2); de[c.id] = +(N>1 ? Math.sqrt(v.reduce((a,x)=>a+(x-m)**2,0)/(N-1)) : 0).toFixed(2);
@@ -15,7 +21,7 @@ function compute(rows){
   const sm = C.reduce((a,c)=>a+media[c.id],0);
   const pesos = Object.fromEntries(C.map(c => [c.id, +(media[c.id]/sm*100).toFixed(2)]));
   return {
-    metodo: "Calificación directa de 1 a 5", n: N, excluidos: all.length - N, fecha: new Date().toISOString().slice(0,10),
+    metodo: "Calificación directa de 1 a 5", n: N, minimo: MIN_N, recibidas, excluidos: rows.length - N, fecha: new Date().toISOString().slice(0,10),
     media, de, pesos, ivc, scviAve: +(C.reduce((a,c)=>a+ivc[c.id],0)/C.length).toFixed(3),
     utilidad: +(list.filter(r => r.util >= 4).length / N * 100).toFixed(1),
     perfil: { profesiones: count(list.map(r=>r.profesion)), anios: count(list.map(r=>r.anios)), sectores: count(list.map(r=>r.sector)) },
@@ -29,7 +35,11 @@ const lista = o => Object.entries(o||{}).map(([k,v])=>`${esc(k)}: ${v}`).join(" 
 
 function view(d){
   const out = document.getElementById("out");
+  const tablaRec = d && d.recibidas ? `<div class="sheet" style="margin-top:20px"><h3>Todas las respuestas recibidas</h3><div class="scroll-x"><table class="tbl"><thead><tr><th>Fecha</th><th>Profesión</th><th>Experiencia</th><th>Sector</th>${C.map(c=>`<th class="r">${c.corto}</th>`).join("")}<th>¿Cuenta?</th></tr></thead><tbody>
+      ${d.recibidas.map(r=>`<tr><td>${esc(r.fecha)}</td><td>${esc(r.profesion)}</td><td>${esc(r.anios)}</td><td>${esc(r.sector)}</td>${C.map(c=>`<td class="r num">${r.imp?r.imp[c.id]:"—"}</td>`).join("")}<td>${r.valida?'<span class="tag ok">Sí</span>':`<span class="tag warn">No</span> <span class="small">${esc(r.motivo)}</span>`}</td></tr>`).join("")}</tbody></table></div>
+      <p class="small muted">Los nombres no se publican. Calificaciones de 1 (nada importante) a 5 (muy importante).</p></div>` : "";
   if (!d || !d.n){
+    if (d && d.recibidas){ out.innerHTML = `<div class="notice warn">Panel en curso: ${d.recibidas.length} respuestas recibidas y ninguna válida todavía. Se necesitan al menos ${MIN_N}.</div>` + tablaRec; return; }
     out.innerHTML = `<div class="notice">El procedimiento de validación está listo y publicado. Todavía no hay respuestas consolidadas, así que la herramienta usa las ponderaciones del documento.</div>
       <div class="sheet"><h3>Ponderaciones del documento</h3>${hbarChart({rows:C.map(c=>({label:c.nombre,values:[{v:c.peso,color:"#B9C4C3",name:"Documento",d:0}]})),max:40,ticks:[0,10,20,30,40],unit:" %",labelW:180,width:620})}
       <p><a class="btn" href="/validacion/">Participar en el panel</a></p></div>`;
@@ -38,10 +48,12 @@ function view(d){
   const t = umbral(d.n);
   const chart = hbarChart({ rows: C.map(c => ({label:c.nombre, values:[{v:d.pesos[c.id],color:"#1F62A8",name:"Panel",d:1},{v:c.peso,color:"#B9C4C3",name:"Documento",d:0}]})), max:50, ticks:[0,10,20,30,40,50], unit:" %", labelW:180, width:640 });
   const rev = C.filter(c => d.ivc[c.id] < t);
+  const enCurso = d.n < (d.minimo || MIN_N);
   out.innerHTML = `
+    ${enCurso ? `<div class="notice warn"><strong>Panel en curso.</strong> Hay ${d.n} ${d.n===1?"respuesta válida":"respuestas válidas"} de las ${d.minimo || MIN_N} mínimas. Los resultados de abajo son preliminares y todavía no validan el instrumento.</div>` : ""}
     <div class="result" style="--cols:4">
       <div><div class="k">Expertos válidos</div><div class="v num">${d.n}</div></div>
-      <div><div class="k">Excluidos (menos de 5 años)</div><div class="v num">${d.excluidos||0}</div></div>
+      <div><div class="k">Respuestas no válidas</div><div class="v num">${d.excluidos||0}</div></div>
       <div><div class="k">IVC promedio</div><div class="v num">${fmt(d.scviAve,2)}</div></div>
       <div><div class="k">La consideran útil (4 o 5)</div><div class="v num">${fmt(d.utilidad,0)}<small> %</small></div></div>
     </div>
@@ -58,7 +70,7 @@ function view(d){
       </div>
     </div>
     <div class="sheet" style="margin-top:20px"><h3>Calificaciones individuales</h3><div class="scroll-x"><table class="tbl"><thead><tr><th>Experto</th><th>Profesión</th><th>Experiencia</th>${C.map(c=>`<th class="r">${c.corto}</th>`).join("")}</tr></thead><tbody>
-      ${d.individuales.map(r=>`<tr><td>${r.experto}</td><td>${esc(r.profesion)}</td><td>${esc(r.anios)}</td>${C.map(c=>`<td class="r num">${r.imp[c.id]}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+      ${d.individuales.map(r=>`<tr><td>${r.experto}</td><td>${esc(r.profesion)}</td><td>${esc(r.anios)}</td>${C.map(c=>`<td class="r num">${r.imp[c.id]}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>` + tablaRec;
   Tip.bind(out);
 }
 
@@ -80,7 +92,7 @@ let last = null;
 document.getElementById("csv").onchange = e => {
   const file = e.target.files[0]; if (!file) return;
   file.text().then(t => { const msg = document.getElementById("calc-msg");
-    try { last = compute(parseCSV(t)); if (!last.n) throw 0; view(last); msg.textContent = `Consolidado calculado con ${last.n} respuestas. Revise la vista y descargue el archivo.`; document.getElementById("dl").hidden = false; }
+    try { last = compute(parseCSV(t)); if (!last.recibidas || !last.recibidas.length) throw 0; view(last); msg.textContent = `Consolidado calculado: ${last.recibidas.length} respuestas recibidas, ${last.n||0} válidas. Revise la vista y descargue el archivo.`; document.getElementById("dl").hidden = false; }
     catch(err){ msg.textContent = "El archivo no tiene respuestas válidas del formulario panel-expertos."; } });
 };
 document.getElementById("dl").onclick = () => { const a = document.createElement("a");

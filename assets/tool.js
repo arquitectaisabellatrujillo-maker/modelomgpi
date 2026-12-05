@@ -435,6 +435,7 @@ function bind(v){
   const wp = v.querySelector("#w-panel"); if (wp) wp.onclick = async () => {
     try { const r = await fetch("/resultados/resultados.json", {cache:"no-store"}); const d = await r.json();
       if (!d.pesos || !d.n) { wp.textContent = "El panel aún no tiene resultados"; return; }
+      if (d.minimo && d.n < d.minimo) { wp.textContent = `El panel está en curso (${d.n} de ${d.minimo} respuestas válidas)`; return; }
       M.criterios.forEach(c => S.pesos[c.id] = Math.round(d.pesos[c.id]));
       const diff = 100 - Object.values(S.pesos).reduce((a,b)=>a+b,0); S.pesos.financiera += diff;
       S.pesosFuente = `Ponderaciones del panel de expertos (${d.n} expertos, ${d.fecha})`; save(); rerenderKeepScroll();
