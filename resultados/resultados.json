@@ -1,8 +1,38 @@
 {
   "metodo": "Calificación directa de 1 a 5",
-  "n": 1,
+  "n": 2,
   "minimo": 6,
   "recibidas": [
+    {
+      "fecha": "2026-12-05",
+      "profesion": "Arquitecto(a)",
+      "anios": "Menos de 5",
+      "sector": "Ambos",
+      "imp": {
+        "financiera": 5,
+        "costos": 5,
+        "riesgo": 4,
+        "normativo": 5,
+        "constructiva": 2
+      },
+      "valida": false,
+      "motivo": "Menos de 5 años de experiencia"
+    },
+    {
+      "fecha": "2026-12-05",
+      "profesion": "Gerente de proyectos",
+      "anios": "Más de 20",
+      "sector": "Ambos",
+      "imp": {
+        "financiera": 5,
+        "costos": 5,
+        "riesgo": 4,
+        "normativo": 4,
+        "constructiva": 2
+      },
+      "valida": true,
+      "motivo": ""
+    },
     {
       "fecha": "2026-12-05",
       "profesion": "Ingeniero(a) civil",
@@ -43,28 +73,28 @@
       "motivo": "Formato anterior del formulario (no comparable)"
     }
   ],
-  "excluidos": 2,
-  "fecha": "2026-12-05",
+  "excluidos": 3,
+  "fecha": "2026-12-07",
   "media": {
     "financiera": 5,
-    "costos": 4,
+    "costos": 4.5,
     "riesgo": 4,
     "normativo": 4,
     "constructiva": 2
   },
   "de": {
     "financiera": 0,
-    "costos": 0,
+    "costos": 0.71,
     "riesgo": 0,
     "normativo": 0,
     "constructiva": 0
   },
   "pesos": {
-    "financiera": 26.32,
-    "costos": 21.05,
-    "riesgo": 21.05,
-    "normativo": 21.05,
-    "constructiva": 10.53
+    "financiera": 25.64,
+    "costos": 23.08,
+    "riesgo": 20.51,
+    "normativo": 20.51,
+    "constructiva": 10.26
   },
   "ivc": {
     "financiera": 1,
@@ -77,19 +107,33 @@
   "utilidad": 100,
   "perfil": {
     "profesiones": {
+      "Gerente de proyectos": 1,
       "Ingeniero(a) civil": 1
     },
     "anios": {
+      "Más de 20": 1,
       "5 a 10": 1
     },
     "sectores": {
-      "Ambos": 1
+      "Ambos": 2
     }
   },
   "comentarios": [],
   "individuales": [
     {
       "experto": "X1",
+      "profesion": "Gerente de proyectos",
+      "anios": "Más de 20",
+      "imp": {
+        "financiera": 5,
+        "costos": 5,
+        "riesgo": 4,
+        "normativo": 4,
+        "constructiva": 2
+      }
+    },
+    {
+      "experto": "X2",
       "profesion": "Ingeniero(a) civil",
       "anios": "5 a 10",
       "imp": {
